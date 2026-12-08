@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <!--
+    MSA Operasional — pembungkus aplikasi (PWA)
+    © 2026 PT. Manunggal Sejati Abadi. Seluruh hak cipta dilindungi undang-undang.
+
+    Halaman ini hanya "bingkai": isi aplikasi tetap dari Google Apps Script,
+    jadi data, login, dan fitur sama persis dengan versi yang sudah berjalan.
+  -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0B2545">
+  <meta name="description" content="Aplikasi absensi, laporan kegiatan, dan patroli PT. Manunggal Sejati Abadi">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MSA">
+  <title>MSA Operasional</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <style>
+    :root { --navy: #0B2545; --biru: #17508C; --langit: #2FA8F0; --emas: #F2B632; }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden; background: var(--navy);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      overscroll-behavior: none; -webkit-tap-highlight-color: transparent;
+    }
+    #bingkai {
+      position: fixed; inset: 0; width: 100%; height: 100%; border: 0; display: block;
+      background: #EDF2F8; opacity: 0; transition: opacity .35s ease;
+    }
+    #bingkai.siap { opacity: 1; }
+
+    /* Layar pembuka */
+    .layar {
+      position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 14px; padding: 24px; text-align: center; color: #fff;
+      background: radial-gradient(420px 260px at 85% 0%, rgba(47, 168, 240, .35), transparent 70%),
+                  linear-gradient(160deg, #0A2140 0%, #123D6E 65%, #17508C 100%);
+      transition: opacity .4s ease, visibility .4s ease;
+    }
+    .layar.sembunyi { opacity: 0; visibility: hidden; pointer-events: none; }
+    .logo-bulat {
+      width: 108px; height: 108px; border-radius: 30px; background: #fff;
+      display: flex; align-items: center; justify-content: center;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, .28), 0 0 0 6px rgba(255, 255, 255, .08);
+    }
+    .logo-bulat img { width: 82px; height: auto; }
+    .nama { font-size: 22px; font-weight: 800; letter-spacing: -.01em; margin-top: 6px; }
+    .sub { font-size: 11.5px; font-weight: 700; letter-spacing: .16em; text-transform: uppercase; color: rgba(255, 255, 255, .7); }
+    .garis-muat { width: 150px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, .15); overflow: hidden; margin-top: 18px; }
+    .garis-muat::after {
+      content: ""; display: block; width: 40%; height: 100%; border-radius: 4px; background: var(--emas);
+      animation: geser 1.1s ease-in-out infinite;
+    }
+    @keyframes geser { 0% { transform: translateX(-110%); } 100% { transform: translateX(260%); } }
+    .pesan { font-size: 13.5px; line-height: 1.55; color: rgba(255, 255, 255, .85); max-width: 32ch; min-height: 1.5em; }
+    .tombol-baris { display: none; flex-direction: column; gap: 10px; width: min(280px, 100%); margin-top: 6px; }
+    .tombol-baris.tampil { display: flex; }
+    .tombol {
+      display: block; width: 100%; padding: 13px 16px; border-radius: 14px; border: 0; cursor: pointer;
+      font: 700 14.5px system-ui, sans-serif; text-decoration: none; text-align: center;
+    }
+    .tombol-utama { background: var(--emas); color: #1D1600; }
+    .tombol-garis { background: transparent; color: #fff; box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, .45); }
+    .hak { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); font-size: 10.5px; color: rgba(255, 255, 255, .45); }
+
+    /* Ajakan pasang aplikasi */
+    #ajakPasang {
+      position: fixed; z-index: 20; left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+      display: none; align-items: center; gap: 12px; padding: 12px 12px 12px 14px; border-radius: 18px;
+      background: #fff; color: #0B2545; box-shadow: 0 12px 32px rgba(11, 37, 69, .28); max-width: 520px; margin: 0 auto;
+    }
+    #ajakPasang.tampil { display: flex; }
+    #ajakPasang img { width: 40px; height: 40px; border-radius: 11px; }
+    #ajakPasang .teks { flex: 1; min-width: 0; font-size: 13px; line-height: 1.4; }
+    #ajakPasang .teks b { display: block; font-size: 14px; }
+    #ajakPasang button { border: 0; cursor: pointer; font: 700 13.5px system-ui, sans-serif; border-radius: 12px; }
+    #tombolPasang { background: var(--biru); color: #fff; padding: 10px 14px; }
+    #tutupAjak { background: transparent; color: #6B7C93; padding: 8px; font-size: 18px; line-height: 1; }
+    @media (prefers-reduced-motion: reduce) { .garis-muat::after { animation: none; } }
+  </style>
+</head>
+<body>
+  <!-- Isi aplikasi (Google Apps Script) -->
+  <iframe id="bingkai" title="MSA Operasional"
+    allow="geolocation *; camera *; microphone *; clipboard-write *; fullscreen *"
+    allowfullscreen></iframe>
+
+  <!-- Layar pembuka / pesan koneksi -->
+  <div class="layar" id="layar" role="status" aria-live="polite">
+    <div class="logo-bulat"><img src="logo.png" alt="Logo PT. Manunggal Sejati Abadi"></div>
+    <div class="nama">MSA Operasional</div>
+    <div class="sub">PT. Manunggal Sejati Abadi</div>
+    <div class="garis-muat" id="garisMuat"></div>
+    <div class="pesan" id="pesan">Memuat aplikasi...</div>
+    <div class="tombol-baris" id="tombolBaris">
+      <button class="tombol tombol-utama" id="tombolUlang" type="button">Coba Lagi</button>
+      <a class="tombol tombol-garis" id="tombolBrowser" href="#" target="_blank" rel="noopener">Buka di Browser</a>
+    </div>
+    <div class="hak">© 2026 PT. Manunggal Sejati Abadi</div>
+  </div>
+
+  <!-- Ajakan pasang (muncul sekali, hanya bila belum terpasang) -->
+  <div id="ajakPasang" role="dialog" aria-label="Pasang aplikasi">
+    <img src="icon-192.png" alt="">
+    <div class="teks"><b>Pasang MSA di HP</b><span id="teksAjak">Buka lebih cepat langsung dari layar utama.</span></div>
+    <button id="tombolPasang" type="button">Pasang</button>
+    <button id="tutupAjak" type="button" aria-label="Tutup">×</button>
+  </div>
+
+  <script>
+    /* ============================================================
+       SATU-SATUNYA BARIS YANG PERLU DIISI:
+       alamat aplikasi web Apps Script (berakhiran /exec).
+       ============================================================ */
+    var URL_APLIKASI = 'TEMPEL_ALAMAT_EXEC_DI_SINI';
+
+    (function () {
+      var bingkai = document.getElementById('bingkai');
+      var layar = document.getElementById('layar');
+      var pesan = document.getElementById('pesan');
+      var garis = document.getElementById('garisMuat');
+      var baris = document.getElementById('tombolBaris');
+      var tombolBrowser = document.getElementById('tombolBrowser');
+      var sudahMuat = false;
+      var pengaman = null;
+
+      function alamatSah() { return /^https:\/\/script\.google\.com\/.+\/exec/.test(URL_APLIKASI); }
+
+      function tampilMasalah(teks) {
+        pesan.textContent = teks;
+        garis.style.display = 'none';
+        baris.classList.add('tampil');
+        layar.classList.remove('sembunyi');
+      }
+
+      function muat() {
+        if (!alamatSah()) {
+          tampilMasalah('Alamat aplikasi belum diisi di berkas index.html.');
+          document.getElementById('tombolUlang').style.display = 'none';
+          tombolBrowser.style.display = 'none';
+          return;
+        }
+        tombolBrowser.href = URL_APLIKASI;
+        if (!navigator.onLine) { tampilMasalah('Tidak ada koneksi internet. Nyalakan data atau Wi-Fi, lalu coba lagi.'); return; }
+        sudahMuat = false;
+        pesan.textContent = 'Memuat aplikasi...';
+        garis.style.display = '';
+        baris.classList.remove('tampil');
+        layar.classList.remove('sembunyi');
+        bingkai.classList.remove('siap');
+        bingkai.src = URL_APLIKASI;
+        clearTimeout(pengaman);
+        pengaman = setTimeout(function () {
+          if (!sudahMuat) tampilMasalah('Koneksi lambat. Tunggu sebentar, coba lagi, atau buka di browser.');
+        }, 25000);
+      }
+
+      bingkai.addEventListener('load', function () {
+        if (!bingkai.getAttribute('src')) return;
+        sudahMuat = true;
+        clearTimeout(pengaman);
+        bingkai.classList.add('siap');
+        setTimeout(function () { layar.classList.add('sembunyi'); }, 350);
+      });
+
+      document.getElementById('tombolUlang').addEventListener('click', muat);
+      window.addEventListener('online', function () { if (!sudahMuat) muat(); });
+      window.addEventListener('offline', function () {
+        if (!sudahMuat) tampilMasalah('Koneksi internet terputus. Aplikasi akan dimuat ulang saat koneksi kembali.');
+      });
+
+      muat();
+
+      /* ---------- Ajakan pasang aplikasi ---------- */
+      var ajak = document.getElementById('ajakPasang');
+      var teksAjak = document.getElementById('teksAjak');
+      var tombolPasang = document.getElementById('tombolPasang');
+      var kunciTutup = 'MSA_AJAK_PASANG_DITUTUP';
+      var permintaan = null;
+      var terpasang = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+        window.navigator.standalone === true;
+
+      function pernahDitutup() { try { return localStorage.getItem(kunciTutup) === '1'; } catch (e) { return false; } }
+      function tandaiDitutup() { try { localStorage.setItem(kunciTutup, '1'); } catch (e) { } }
+      function tutupAjak() { ajak.classList.remove('tampil'); tandaiDitutup(); }
+
+      document.getElementById('tutupAjak').addEventListener('click', tutupAjak);
+
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        permintaan = e;
+        if (!terpasang && !pernahDitutup()) setTimeout(function () { ajak.classList.add('tampil'); }, 4000);
+      });
+
+      tombolPasang.addEventListener('click', function () {
+        if (permintaan) {
+          permintaan.prompt();
+          permintaan.userChoice.then(function () { permintaan = null; tutupAjak(); });
+        } else {
+          tutupAjak();
+        }
+      });
+
+      window.addEventListener('appinstalled', tutupAjak);
+
+      /* iPhone tidak punya tombol pasang otomatis: tampilkan petunjuk singkat sekali */
+      var iPhone = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      if (iPhone && !terpasang && !pernahDitutup()) {
+        teksAjak.textContent = 'Ketuk ikon Bagikan, lalu pilih "Tambahkan ke Layar Utama".';
+        tombolPasang.textContent = 'Mengerti';
+        setTimeout(function () { ajak.classList.add('tampil'); }, 4000);
+      }
+
+      /* ---------- Penyimpan cadangan tampilan (service worker) ---------- */
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', function () {
+          navigator.serviceWorker.register('sw.js').catch(function () { });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
