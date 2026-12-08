@@ -2,7 +2,7 @@
    Menyimpan tampilan pembuka (logo, ikon, halaman bingkai) supaya aplikasi langsung terbuka
    dan bisa menampilkan pesan "tidak ada koneksi". Data aplikasi tidak pernah disimpan di sini:
    semua permintaan ke Google Apps Script tetap langsung ke server. */
-var NAMA_CACHE = 'msa-bingkai-v2';
+var NAMA_CACHE = 'msa-bingkai-v3';
 var ISI = ['./', 'index.html', 'manifest.webmanifest', 'logo.png', 'favicon.png',
   'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png'];
 
