@@ -14,7 +14,7 @@
   <meta name="description" content="Aplikasi absensi, laporan kegiatan, dan patroli PT. Manunggal Sejati Abadi">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="MSA">
   <title>MSA Operasional</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -33,7 +33,7 @@
        Area jam/baterai di atas diberi biru tua seperti kepala aplikasi; sisanya warna latar aplikasi. */
     #pitaAtas {
       position: fixed; left: 0; right: 0; top: 0; height: env(safe-area-inset-top, 0px);
-      background: var(--navy); z-index: 1;
+      background: var(--navy); z-index: 5;
     }
     #wadah {
       position: fixed; left: 0; right: 0;
@@ -189,6 +189,36 @@
       });
 
       muat();
+
+      /* ---------- iPhone (dibuka dari layar utama) ----------
+         Bila baris status masih transparan, iPhone melaporkan tinggi layar kurang setinggi
+         area jam, sehingga aplikasi berhenti sebelum dasar layar. Tinggi dihitung ulang dari
+         ukuran layar fisik dikurangi area aman atas dan bawah. */
+      var wadah = document.getElementById('wadah');
+      var pitaAtas = document.getElementById('pitaAtas');
+      function aturUkuranIphone() {
+        try {
+          if (window.navigator.standalone !== true) return;
+          var uji = document.createElement('div');
+          uji.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;' +
+            'padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)';
+          document.body.appendChild(uji);
+          var gaya = getComputedStyle(uji);
+          var atas = parseFloat(gaya.paddingTop) || 0;
+          var bawah = parseFloat(gaya.paddingBottom) || 0;
+          document.body.removeChild(uji);
+          var mendatar = window.matchMedia && window.matchMedia('(orientation: landscape)').matches;
+          var layar = mendatar ? Math.min(screen.width, screen.height) : Math.max(screen.width, screen.height);
+          var tinggi = Math.max(window.innerHeight, atas > 0 ? layar : window.innerHeight);
+          wadah.style.top = atas + 'px';
+          wadah.style.bottom = 'auto';
+          wadah.style.height = Math.max(200, tinggi - atas - bawah) + 'px';
+          pitaAtas.style.height = atas + 'px';
+        } catch (e) { }
+      }
+      aturUkuranIphone();
+      window.addEventListener('resize', aturUkuranIphone);
+      window.addEventListener('orientationchange', function () { setTimeout(aturUkuranIphone, 300); });
 
       /* ---------- Ajakan pasang aplikasi ---------- */
       var ajak = document.getElementById('ajakPasang');
